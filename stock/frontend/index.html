@@ -14,7 +14,7 @@
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            baxckground: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
             min-height: 100vh;
             padding: 20px;
             animation: gradientShift 15s ease infinite;
@@ -199,6 +199,7 @@
         .prediction-section {
             display: none;
             margin-bottom: 40px;
+            margin-top: 25px;
         }
 
         .prediction-section.show {
@@ -496,98 +497,90 @@
             }
         }
 
-        function displayPrediction(symbol, prediction, historicalData) {
-            const section = document.getElementById('predictionSection');
-            const cardsContainer = document.getElementById('predictionCards');
+                function displayPrediction(symbol, prediction, historicalData) {
+            const isIndian = symbol.endsWith('.NS') || symbol.endsWith('.BO');
+            const currency = isIndian ? '₹' : '$';
 
             const isPositive = prediction.change >= 0;
-            const changeIcon = isPositive ? '📈' : '📉';
             const cardClass = isPositive ? 'positive' : 'negative';
-            const changeClass = isPositive ? 'positive' : 'negative';
+            const icon = isPositive ? '📈' : '📉';
+            const sign = isPositive ? '+' : '-';
 
-            cardsContainer.innerHTML = `
+            const rows = Object.entries(prediction.model_comparison)
+                .map(([name, m]) => `
+                    <tr>
+                        <td>${name}${name === prediction.selected_model ? ' ✅' : ''}</td>
+                        <td>${currency}${m.MAE.toFixed(2)}</td>
+                        <td>${currency}${m.RMSE.toFixed(2)}</td>
+                        <td>${m.R2.toFixed(2)}</td>
+                    </tr>`)
+                .join('');
+
+            document.getElementById('predictionCards').innerHTML = `
                 <div class="card">
-                    <h3>Current Price</h3>
-                    <div class="value">$${prediction.current_price.toFixed(2)}</div>
+                    <h3>Last Close</h3>
+                    <div class="value">${currency}${prediction.current_price.toFixed(2)}</div>
                 </div>
                 <div class="card ${cardClass}">
                     <h3>Predicted Price</h3>
-                    <div class="value">$${prediction.predicted_price.toFixed(2)}</div>
+                    <div class="value">${currency}${prediction.predicted_price.toFixed(2)}</div>
                 </div>
                 <div class="card ${cardClass}">
                     <h3>Expected Change</h3>
-                    <div class="value">${changeIcon}</div>
-                    <div class="change ${changeClass}">
-                        $${prediction.change.toFixed(2)} (${prediction.change_percent.toFixed(2)}%)
+                    <div class="value">${icon}</div>
+                    <div class="change">
+                        ${sign}${currency}${Math.abs(prediction.change).toFixed(2)}
+                        (${prediction.change_percent.toFixed(2)}%)
                     </div>
+                </div>
+                <div class="chart-section" style="grid-column: 1 / -1; margin-bottom: 0;">
+                    <h3>🤖 Model Comparison</h3>
+                    <table style="width: 100%; text-align: left; line-height: 2;">
+                        <tr><th>Model</th><th>MAE</th><th>RMSE</th><th>R²</th></tr>
+                        ${rows}
+                    </table>
+                    <p>✅ = lowest MAE (selected model)</p>
                 </div>
             `;
 
-            // Draw chart
-            drawChart(symbol, historicalData, prediction.predicted_price);
-            section.classList.add('show');
+            drawChart(symbol, historicalData, prediction.predicted_price, currency);
+            document.getElementById('predictionSection').classList.add('show');
         }
 
-        function drawChart(symbol, historicalData, predictedPrice) {
+        function drawChart(symbol, historicalData, predictedPrice, currency) {
             const ctx = document.getElementById('priceChart').getContext('2d');
-
             const dates = historicalData.map(d => d.Date);
-            const prices = historicalData.map(d => parseFloat(d.Close));
+            const prices = historicalData.map(d => Number(d.Close));
 
-            if (chart) {
-                chart.destroy();
-            }
+            if (chart) chart.destroy();
 
             chart = new Chart(ctx, {
                 type: 'line',
                 data: {
-                    labels: dates,
+                    labels: dates.concat(['Next day']),
                     datasets: [
                         {
                             label: `${symbol} Historical Price`,
                             data: prices,
                             borderColor: '#667eea',
-                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
                             borderWidth: 2,
-                            fill: true,
-                            tension: 0.4,
-                            pointRadius: 4,
-                            pointBackgroundColor: '#667eea',
-                            pointBorderColor: '#fff',
-                            pointBorderWidth: 2
+                            pointRadius: 2
                         },
                         {
-                            label: 'Predicted Tomorrow',
-                            data: Array(dates.length - 1).fill(null).concat([predictedPrice]),
+                            label: 'Predicted Next Day',
+                            data: Array(dates.length).fill(null).concat([predictedPrice]),
+                            backgroundColor: '#f39c12',
                             borderColor: '#f39c12',
-                            borderWidth: 2,
-                            borderDash: [5, 5],
-                            pointRadius: 6,
-                            pointBackgroundColor: '#f39c12',
-                            pointBorderColor: '#fff',
-                            pointBorderWidth: 2,
+                            pointRadius: 8,
                             showLine: false
                         }
                     ]
                 },
                 options: {
                     responsive: true,
-                    maintainAspectRatio: true,
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'top',
-                            labels: { font: { size: 12 }, padding: 15 }
-                        }
-                    },
                     scales: {
-                        y: {
-                            beginAtZero: false,
-                            title: { display: true, text: 'Price ($)' }
-                        },
-                        x: {
-                            title: { display: true, text: 'Date' }
-                        }
+                        y: { title: { display: true, text: `Price (${currency})` } },
+                        x: { title: { display: true, text: 'Date' } }
                     }
                 }
             });
