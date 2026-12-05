@@ -16,7 +16,11 @@ warnings.filterwarnings("ignore")
 
 app = Flask(__name__)
 CORS(app)
-
+@app.route("/")
+def home():
+    return send_from_directory(
+        os.path.join(app.root_path, "..", "frontend"), "index.html"
+    )
 
 # 1. Fetch historical stock data
 def fetch_stock_data(symbol, days=60):
